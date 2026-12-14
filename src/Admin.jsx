@@ -37,11 +37,13 @@ export default function Admin(){
   const run=async(p,ok)=>{const {data,error}=await p;setMsg(error?error.message:ok||'');await load();return data}
   const onFile=async e=>{const f=e.target.files[0];if(!f)return
     const wb=XLSX.read(await f.arrayBuffer());const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''})
-    const seen=new Set(),names=new Set(),existing=new Set(emps.map(x=>x.emp_code))
-    setPrev(raw.map(r=>{const emp_code=String(r['Employee ID']).trim(),name=String(r['Employee Name']).trim(),errs=[]
-      if(!emp_code||!name)errs.push('Missing ID or name'); if(seen.has(emp_code))errs.push('Duplicate ID in file'); if(names.has(name.toLowerCase()))errs.push('Duplicate name in file')
-      if(existing.has(emp_code))errs.push('ID already exists (will update name/email)')
-      seen.add(emp_code);names.add(name.toLowerCase());return {emp_code,name,email:String(r['Email']||'').trim(),pin:String(r['Personal PIN']||'').trim(),errs}}));e.target.value=''}
+    const value=(row,...aliases)=>{const key=Object.keys(row).find(k=>aliases.includes(k.trim().toLowerCase()));return key?String(row[key]??'').trim():''}
+    const seen=new Set(),names=new Set(),existing=new Set(emps.map(x=>x.emp_code.toLowerCase()))
+    setPrev(raw.map(r=>{const name=value(r,'employee name','name'),pin=value(r,'personal pin','pin','password','employee id','id'),emp_code=value(r,'employee id','id')||pin,errs=[]
+      if(!emp_code||!name||!pin)errs.push('Need Employee Name and Password/PIN (Employee ID can be used as the PIN)')
+      if(seen.has(emp_code.toLowerCase()))errs.push('Duplicate ID in file'); if(names.has(name.toLowerCase()))errs.push('Duplicate name in file')
+      if(existing.has(emp_code.toLowerCase()))errs.push('ID already exists (name/email will update; existing PIN stays unchanged)')
+      seen.add(emp_code.toLowerCase());names.add(name.toLowerCase());return {emp_code,name,email:value(r,'email'),pin,errs}}));e.target.value=''}
   const confirm=async()=>{const rows=prev.filter(r=>!r.errs.some(x=>!x.startsWith('ID already')));const d=await run(sb.rpc('admin_upsert_employees',{rows}),`Imported ${rows.length} rows`);setPins(d||[]);setPrev(null)}
   const csv=()=>{const ws=XLSX.utils.json_to_sheet(pins),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([XLSX.utils.sheet_to_csv(ws)]));a.download='new-employee-pins.csv';a.click()}
   if(!session) return <form className="min-h-screen grid place-content-center gap-3 p-6" onSubmit={async e=>{e.preventDefault();const {error}=await sb.auth.signInWithPassword(cred);setMsg(error?.message||'')}}>
@@ -67,6 +69,7 @@ export default function Admin(){
       <input className="inp !w-48" placeholder="Search" value={q} onChange={e=>setQ(e.target.value)}/>
       <label className={btn+' cursor-pointer'}>Upload .xlsx / .csv<input type="file" accept=".xlsx,.csv" hidden onChange={onFile}/></label>
       <button className={btn} onClick={()=>{const n=prompt('Employee name'),c=prompt('Employee ID');n&&c&&run(sb.rpc('admin_upsert_employees',{rows:[{emp_code:c,name:n,email:''}]}),'').then(d=>setPins(d||[]))}}>Add</button>
+      <button className={btn} onClick={()=>{const ws=XLSX.utils.aoa_to_sheet([['Employee Name','Password'],['Alex Example','EMP001']]);const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,ws,'Employees');XLSX.writeFile(w,'secret-santa-import-template.xlsx')}}>Download 2-column template</button>
       <button className={btn} onClick={()=>{const ws=XLSX.utils.json_to_sheet(emps.map(e=>({'Employee ID':e.emp_code,'Employee Name':e.name,Email:e.email})));const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,ws,'Employees');XLSX.writeFile(w,'employee-master.xlsx')}}>Download list</button></div>
       {pins.length>0&&<div className="bg-black/30 rounded p-3 text-sm">New PINs (shown once, store safely): {pins.map(p=>`${p.name}: ${p.pin}`).join(' · ')} <button className={btn} onClick={csv}>Save CSV</button></div>}
       {prev&&<div className="bg-black/30 rounded p-3 text-sm overflow-x-auto"><p className="font-bold">Preview ({prev.length} rows)</p>
@@ -79,5 +82,10 @@ export default function Admin(){
             <button className="underline mr-3" onClick={async()=>{const p=await run(sb.rpc('admin_reset_pin',{p_emp:e.id}),'');p&&alert(`New PIN for ${e.name}: ${p}`)}}>New PIN</button>
             <button className="underline mr-3" onClick={()=>{const n=prompt('Name',e.name);n&&run(sb.from('employees').update({name:n}).eq('id',e.id),'Updated')}}>Edit</button>
             <button className="underline text-red-300" onClick={()=>window.confirm(`Delete ${e.name}?`)&&run(sb.from('employees').delete().eq('id',e.id),'Deleted')}>Delete</button></td></tr>)}
-      </tbody></table></div></section></div>
+      </tbody></table></div></section>
+    {ev&&asg.length>0&&<section className={card+' grid gap-3'}><h2 className="font-bold">Secret Santa assignments</h2><p className="text-sm opacity-80">Admin view: each participant and the person assigned to them.</p>
+      <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left border-b border-white/20"><th className="py-2">Employee ID</th><th>Santa</th><th>Assigned recipient</th><th>Reveal status</th></tr></thead><tbody>
+        {asg.map(a=>{const santa=emps.find(e=>e.id===a.santa_id),recipient=emps.find(e=>e.id===a.recipient_id);return <tr key={a.id} className="border-t border-white/10"><td className="py-2">{santa?.emp_code||'—'}</td><td>{santa?.name||'—'}</td><td>{recipient?.name||'—'}</td><td>{a.revealed_at?'Revealed':'Pending'}</td></tr>})}
+      </tbody></table></div></section>}
+    </div>
 }

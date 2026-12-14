@@ -43,7 +43,7 @@ export default function App(){
       <AnimatePresence mode="wait"><motion.div key={step} initial={{opacity:0,y:20}} animate={{opacity:1,y:0}} exit={{opacity:0}}>
       {step==='login'&&<form onSubmit={login} className="grid gap-3 text-left">
         <label className="display text-xl text-[#e8b84a]">Enter Your Name<input className="inp mt-1 font-sans text-base" value={f.name} onChange={e=>setF({...f,name:e.target.value})} autoComplete="off" required/></label>
-        <label className="display text-xl text-[#e8b84a]">Personal PIN<input className="inp mt-1 font-sans text-base" type="password" inputMode="numeric" value={f.pin} onChange={e=>setF({...f,pin:e.target.value})} required/></label>
+        <label className="display text-xl text-[#e8b84a]">Employee ID / PIN<input className="inp mt-1 font-sans text-base" type="password" autoComplete="off" value={f.pin} onChange={e=>setF({...f,pin:e.target.value})} required/></label>
         {err&&<p role="alert" className="text-red-200 bg-black/30 rounded p-2 text-sm">{err}</p>}
         <button className="cta" disabled={busy}>{busy?'Checking…':'Become a Secret Santa'}</button></form>}
       {step==='welcome'&&<div className="grid gap-4">
