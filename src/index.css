@@ -1,0 +1,10 @@
+@import "tailwindcss";
+body{margin:0;font-family:Nunito,sans-serif;background:#0b1d2e;color:#f7fbff}
+.display{font-family:'Mountains of Christmas',cursive}
+.flake{position:fixed;top:-10px;border-radius:50%;background:#fff;opacity:.8;animation:fall linear infinite;pointer-events:none}
+@keyframes fall{to{transform:translateY(110vh) translateX(40px)}}
+.gold{background:linear-gradient(#e8b84a,#b8860b);color:#3a0a0a}
+.cta{background:linear-gradient(#d3303b,#8f1620);border:2px solid #e8b84a;box-shadow:0 0 18px #e8b84a88;border-radius:12px;padding:.8rem 1.4rem;font-weight:700;color:#fff;width:100%}
+.board{background:repeating-linear-gradient(90deg,#6b3f1d,#6b3f1d 18px,#5c3416 18px,#5c3416 36px);border:6px solid #e8b84a;border-radius:20px;box-shadow:inset 0 6px 0 #fff,0 20px 40px #0008}
+.inp{width:100%;padding:.75rem;border-radius:10px;background:#fff8e8;color:#2a1608;border:2px solid #e8b84a}
+@media (prefers-reduced-motion:reduce){.flake{animation:none}}
