@@ -26,7 +26,7 @@ async function downloadReport(ev,emps,asg){
   a.href=URL.createObjectURL(new Blob([buf]));a.download='Secret-Santa-Report.xlsx';a.click()}
 
 export default function Admin(){
-  const [session,setSession]=useState(null), [cred,setCred]=useState({email:'',password:''}), [msg,setMsg]=useState('')
+  const [session,setSession]=useState(null), [cred,setCred]=useState({email:'',password:''}), [msg,setMsg]=useState(''), [showSetup,setShowSetup]=useState(false)
   const [emps,setEmps]=useState([]), [ev,setEv]=useState(null), [asg,setAsg]=useState([]), [q,setQ]=useState(''), [prev,setPrev]=useState(null), [pins,setPins]=useState([]), [evName,setEvName]=useState('Christmas Gift Challenge 2026')
   useEffect(()=>{sb.auth.getSession().then(({data})=>setSession(data.session));sb.auth.onAuthStateChange((_,s)=>setSession(s))},[])
   const load=useCallback(async()=>{
@@ -46,15 +46,25 @@ export default function Admin(){
       seen.add(emp_code.toLowerCase());names.add(name.toLowerCase());return {emp_code,name,email:value(r,'email'),pin,errs}}));e.target.value=''}
   const confirm=async()=>{const rows=prev.filter(r=>!r.errs.some(x=>!x.startsWith('ID already')));const d=await run(sb.rpc('admin_upsert_employees',{rows}),`Imported ${rows.length} rows`);setPins(d||[]);setPrev(null)}
   const csv=()=>{const ws=XLSX.utils.json_to_sheet(pins),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([XLSX.utils.sheet_to_csv(ws)]));a.download='new-employee-pins.csv';a.click()}
-  if(!session) return <form className="min-h-screen grid place-content-center gap-3 p-6" onSubmit={async e=>{e.preventDefault();const {error}=await sb.auth.signInWithPassword(cred);setMsg(error?.message||'')}}>
-    <h1 className="display text-4xl text-[#e8b84a]">Admin sign in</h1>
-    <input className="inp" placeholder="Email" value={cred.email} onChange={e=>setCred({...cred,email:e.target.value})}/>
-    <input className="inp" type="password" placeholder="Password" value={cred.password} onChange={e=>setCred({...cred,password:e.target.value})}/>
-    <button className="cta">Sign in</button><p className="text-red-300">{msg}</p></form>
+  if(!session) return <div className="min-h-screen grid place-content-center gap-3 p-6">
+    <a href="/" className="justify-self-start underline">← Back to game</a>
+    <form className="grid gap-3" onSubmit={async e=>{e.preventDefault();const {error}=await sb.auth.signInWithPassword(cred);setMsg(error?.message||'')}}>
+      <h1 className="display text-4xl text-[#e8b84a]">Admin sign in</h1>
+      <input className="inp" type="email" placeholder="Admin email" autoComplete="username" value={cred.email} onChange={e=>setCred({...cred,email:e.target.value})} required/>
+      <input className="inp" type="password" placeholder="Admin password" autoComplete="current-password" value={cred.password} onChange={e=>setCred({...cred,password:e.target.value})} required/>
+      <button className="cta">Sign in</button><p className="text-red-300" role="alert">{msg}</p>
+    </form>
+    <button className="underline text-left" onClick={()=>setShowSetup(!showSetup)}>Need to create an admin account?</button>
+    {showSetup&&<div className={card+' max-w-lg text-sm grid gap-2'}><b>Secure admin setup</b>
+      <p>Create the account in Supabase: Authentication → Users → Add user. Copy its UID, then run this in SQL Editor:</p>
+      <code className="block break-all rounded bg-black/30 p-2">insert into public.admin_users (user_id) values ('PASTE-USER-UUID-HERE');</code>
+      <p>Sign in here with that account. Only add trusted organizers: admins can view every Secret Santa assignment. The account currently set up in your project can already sign in.</p>
+    </div>}
+  </div>
   const parts=emps.filter(e=>e.participating).length, done=asg.filter(a=>a.revealed_at).length
   const stats=[['Total Employees',emps.length],['Total Participants',parts],['Completed Draws',done],['Pending Draws',asg.length-done],['Total Assignments',asg.length]]
   return <div className="max-w-5xl mx-auto p-4 grid gap-4">
-    <header className="flex justify-between items-center"><h1 className="display text-3xl text-[#e8b84a]">Secret Santa Admin</h1><button className={btn} onClick={()=>sb.auth.signOut()}>Sign out</button></header>
+    <header className="flex justify-between items-center"><div><a href="/" className="text-sm underline">← Game</a><h1 className="display text-3xl text-[#e8b84a]">Secret Santa Admin</h1></div><button className={btn} onClick={()=>sb.auth.signOut()}>Sign out</button></header>
     {msg&&<p className={card}>{msg}</p>}
     <div className="grid grid-cols-2 md:grid-cols-5 gap-3">{stats.map(([l,v])=><div key={l} className={card}><div className="text-3xl font-bold text-[#e8b84a]">{v}</div><div className="text-sm opacity-80">{l}</div></div>)}</div>
     <section className={card+' grid gap-3'}><h2 className="font-bold">Game: {ev?`${ev.name} (${ev.status})`:'no event yet'}</h2>

@@ -20,7 +20,9 @@ function celebrate(){
     if(Date.now()<end) requestAnimationFrame(f)})()}
 
 export default function App(){
-  if(location.hash==='#admin') return <Admin/>
+  const [showAdmin,setShowAdmin]=useState(location.hash==='#admin')
+  useEffect(()=>{const sync=()=>setShowAdmin(location.hash==='#admin');window.addEventListener('hashchange',sync);return()=>window.removeEventListener('hashchange',sync)},[])
+  if(showAdmin) return <Admin/>
   const [f,setF]=useState({name:'',pin:''}), [step,setStep]=useState('login'), [err,setErr]=useState(''), [busy,setBusy]=useState(false)
   const [me,setMe]=useState(''), [to,setTo]=useState(''), [mute,setMute]=useState(false), [open,setOpen]=useState(false), [ready,setReady]=useState(false)
   const call=async(fn)=>{setBusy(true);setErr('');const {data,error}=await sb.rpc(fn,{p_name:f.name,p_pin:f.pin});setBusy(false)
@@ -31,6 +33,7 @@ export default function App(){
   return <div className="min-h-screen relative overflow-hidden grid md:grid-cols-2 items-center gap-6 p-5"
     style={{background:'radial-gradient(circle at 20% 80%,#17503c,#0b1d2e 70%)'}}>
     <Snow/>
+    <a href="#admin" className="fixed top-3 left-3 z-20 rounded-full border border-[#e8b84a] bg-[#0b1d2e]/85 px-4 py-2 text-sm font-bold text-[#e8b84a] shadow-lg">Admin</a>
     <button onClick={()=>setMute(!mute)} className="fixed top-3 right-3 z-20 text-2xl" aria-label="Toggle sound">{mute?'🔇':'🔔'}</button>
     <div className="relative z-10 text-center md:text-left">
       <motion.div animate={{y:[0,-10,0]}} transition={{repeat:Infinity,duration:3}} className="text-[7rem] md:text-[12rem] leading-none">🎅</motion.div>
