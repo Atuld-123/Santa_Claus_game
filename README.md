@@ -2,12 +2,12 @@
 React + Vite + Tailwind + Framer Motion on Supabase (Postgres, Auth, RLS).
 
 ## Setup
-1. Create a Supabase project. In the SQL editor, run `supabase/schema.sql`.
-2. Authentication > Users: add an admin (email + password). Then run: `insert into admin_users values ('<that user uuid>');`
-3. `cp .env.example .env` and fill in the project URL and anon key.
-4. `npm install && npm run dev` (employees at `/`, admin at `/#admin`).
-5. Admin: create event, upload employees (columns: Employee ID, Employee Name, Email, Personal PIN optional), save the generated PINs CSV, then Start game.
-6. Deploy: `npm run build`, host `dist/` on Netlify/Vercel/Cloudflare Pages with the two env vars. Disable public sign-ups in Supabase Auth settings.
+1. Create a Supabase project. In its SQL Editor, run `supabase/schema.sql`.
+2. In Supabase Authentication > Users, add the admin account (email + password). Copy that user's UUID and run `insert into admin_users values ('<that user uuid>');` in the SQL Editor.
+3. Copy the Supabase Project URL and publishable/anon key from Project Settings > API. Never use the `service_role` or secret key in the browser.
+4. For local development, copy `.env.example` to `.env` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; then run `npm install && npm run dev` (employees at `/`, admin at `/#admin`).
+5. Admin: create an event, upload employees (columns: Employee ID, Employee Name, Email, Personal PIN optional), save the generated PINs CSV, then Start game.
+6. To host free on Render, create a Blueprint from this GitHub repo. Enter the Supabase URL and publishable/anon key when prompted. Render builds the Vite app and provides the live site URL. Disable public sign-ups in Supabase Auth settings after creating the admin.
 
 ## Security model
 - Every table has RLS enabled; only users in `admin_users` can read or write them. The anon key can only call `employee_login` and `employee_reveal`.
