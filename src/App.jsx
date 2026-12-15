@@ -56,8 +56,8 @@ export default function App(){
           :<p className="bg-black/30 rounded p-3">The draw hasn't started yet. Come back once your admin starts the game.</p>}
         {err&&<p role="alert" className="text-red-200 text-sm">{err}</p>}</div>}
       {step==='reveal'&&<div className="grid gap-3">
-        <h2 className="display text-4xl text-[#e8b84a]">YOUR SECRET SANTA</h2>
-        <p>Congratulations! You are the Secret Santa for:</p>
+        <h2 className="display text-4xl text-[#e8b84a]">Ho Ho Ho, {me}!</h2>
+        <p className="text-lg">You’re the Secret Santa for:</p>
         <motion.div initial={{scale:0}} animate={{scale:1}} transition={{type:'spring'}} className="display text-5xl gold rounded-lg py-4 px-2 break-words">{to}</motion.div>
         <p className="font-bold">Keep it SECRET. Make their Christmas SPECIAL!</p>
         <button className="cta" onClick={celebrate}>🎉 Celebrate again</button></div>}
