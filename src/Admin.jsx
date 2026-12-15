@@ -25,6 +25,16 @@ async function downloadReport(ev,emps,asg){
   const buf=await wb.xlsx.writeBuffer(), a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([buf]));a.download='Secret-Santa-Report.xlsx';a.click()}
 
+function downloadAssignmentsCsv(ev,emps,asg){
+  const byId=Object.fromEntries(emps.map(e=>[e.id,e]))
+  const rows=asg.map(a=>({'Event Name':ev?.name||'', 'Santa Employee ID':byId[a.santa_id]?.emp_code||'', 'Santa Employee Name':byId[a.santa_id]?.name||'',
+    'Recipient Employee ID':byId[a.recipient_id]?.emp_code||'', 'Recipient Employee Name':byId[a.recipient_id]?.name||'',
+    'Assignment Date':a.assigned_at||'', 'Reveal Date':a.revealed_at||'', 'Status':a.revealed_at?'Revealed':'Pending'}))
+  const csv='\uFEFF'+XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(rows))
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='Secret-Santa-Assignments.csv';a.click()
+  URL.revokeObjectURL(a.href)
+}
+
 export default function Admin(){
   const [session,setSession]=useState(null), [cred,setCred]=useState({email:'',password:''}), [msg,setMsg]=useState(''), [showSetup,setShowSetup]=useState(false)
   const [emps,setEmps]=useState([]), [ev,setEv]=useState(null), [asg,setAsg]=useState([]), [q,setQ]=useState(''), [prev,setPrev]=useState(null), [pins,setPins]=useState([]), [evName,setEvName]=useState('Christmas Gift Challenge 2026')
@@ -75,6 +85,7 @@ export default function Admin(){
         {ev?.status==='draft'&&<button className={btn} onClick={()=>window.confirm('Start the draw for all participants? Assignments are permanent.')&&run(sb.rpc('start_game',{p_event:ev.id}),'Draw generated')}>Start game</button>}
         {ev?.status==='started'&&<button className={btn} onClick={()=>run(sb.rpc('lock_event',{p_event:ev.id}),'Assignments locked')}>Lock assignments</button>}
         {ev&&asg.length>0&&<button className={btn} onClick={()=>downloadReport(ev,emps,asg)}>DOWNLOAD COMPLETE SECRET SANTA REPORT</button>}
+        {ev&&asg.length>0&&<button className={btn} onClick={()=>downloadAssignmentsCsv(ev,emps,asg)}>DOWNLOAD ASSIGNMENTS CSV</button>}
         {ev&&<button className="bg-red-800 rounded-lg px-3 py-1.5 text-sm" onClick={()=>prompt('Type RESET to erase all assignments')==='RESET'&&run(sb.rpc('reset_event',{p_event:ev.id}),'Event reset')}>Reset event</button>}
       </div></section>
     <section className={card+' grid gap-3'}><div className="flex flex-wrap gap-2 items-center"><h2 className="font-bold mr-auto">Employees</h2>
