@@ -24,7 +24,7 @@ do $$ declare t text; begin
  end loop; end $$;
 
 -- Name+PIN check with brute-force lockout (5 failures / 15 min / name). Returns jsonb so failed attempts are not rolled back.
-create function _auth(p_name text, p_pin text) returns jsonb language plpgsql security definer set search_path=public as $$
+create function _auth(p_name text, p_pin text) returns jsonb language plpgsql security definer set search_path=public, extensions as $$
 declare e employees; k text := lower(trim(p_name)); begin
  if (select count(*) from login_attempts where name_key=k and not ok and at>now()-interval '15 minutes')>=5 then
    return jsonb_build_object('error','Too many attempts. Try again in 15 minutes.'); end if;
@@ -76,7 +76,7 @@ begin if not is_admin() then raise exception 'Admins only'; end if;
 
 -- Import / PIN generation. Returns plaintext PINs once (only hashes are stored).
 create function _pin() returns text language sql as $$ select lpad((('x'||encode(gen_random_bytes(4),'hex'))::bit(32)::bigint % 1000000)::text,6,'0') $$;
-create function admin_upsert_employees(rows jsonb) returns jsonb language plpgsql security definer set search_path=public as $$
+create function admin_upsert_employees(rows jsonb) returns jsonb language plpgsql security definer set search_path=public, extensions as $$
 declare r jsonb; p text; out jsonb := '[]'; ins boolean; begin
  if not is_admin() then raise exception 'Admins only'; end if;
  for r in select * from jsonb_array_elements(rows) loop
@@ -85,7 +85,7 @@ declare r jsonb; p text; out jsonb := '[]'; ins boolean; begin
   on conflict(emp_code) do update set name=excluded.name, email=excluded.email returning (xmax=0) into ins;
   if ins then out := out || jsonb_build_object('emp_code',r->>'emp_code','name',r->>'name','pin',p); end if;
  end loop; return out; end $$;
-create function admin_reset_pin(p_emp uuid) returns text language plpgsql security definer set search_path=public as $$
+create function admin_reset_pin(p_emp uuid) returns text language plpgsql security definer set search_path=public, extensions as $$
 declare p text := _pin(); begin if not is_admin() then raise exception 'Admins only'; end if;
  update employees set pin_hash=crypt(p,gen_salt('bf')) where id=p_emp; return p; end $$;
 grant execute on function start_game, lock_event, reset_event, admin_upsert_employees, admin_reset_pin to authenticated;
