@@ -23,6 +23,10 @@ do $$ declare t text; begin
   execute format('revoke all on %I from anon', t);
  end loop; end $$;
 
+-- RLS policies authorize admins, while SQL grants let authenticated clients
+-- reach the tables in the first place. RLS still blocks non-admin users.
+grant select, insert, update, delete on public.employees, public.events, public.santa_assignments to authenticated;
+
 -- Name+PIN check with brute-force lockout (5 failures / 15 min / name). Returns jsonb so failed attempts are not rolled back.
 create function _auth(p_name text, p_pin text) returns jsonb language plpgsql security definer set search_path=public, extensions as $$
 declare e employees; k text := lower(trim(p_name)); begin
