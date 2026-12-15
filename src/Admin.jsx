@@ -29,10 +29,12 @@ export default function Admin(){
   const [session,setSession]=useState(null), [cred,setCred]=useState({email:'',password:''}), [msg,setMsg]=useState(''), [showSetup,setShowSetup]=useState(false)
   const [emps,setEmps]=useState([]), [ev,setEv]=useState(null), [asg,setAsg]=useState([]), [q,setQ]=useState(''), [prev,setPrev]=useState(null), [pins,setPins]=useState([]), [evName,setEvName]=useState('Christmas Gift Challenge 2026')
   useEffect(()=>{sb.auth.getSession().then(({data})=>setSession(data.session));sb.auth.onAuthStateChange((_,s)=>setSession(s))},[])
+  const currentUid=session?.user?.id
   const load=useCallback(async()=>{
     const [a,b,c]=await Promise.all([sb.from('employees').select('id,emp_code,name,email,participating').order('name'),sb.from('events').select('*').order('created_at',{ascending:false}).limit(1),sb.from('santa_assignments').select('*')])
-    if(a.error)return setMsg('Not authorised: this account is not in admin_users.')
-    setEmps(a.data);setEv(b.data?.[0]||null);setAsg(c.data||[])},[])
+    const failed=[a,b,c].find(result=>result.error)
+    if(failed)return setMsg(`Supabase query failed: ${failed.error.message} (signed-in user ID: ${currentUid||'unknown'})`)
+    setEmps(a.data);setEv(b.data?.[0]||null);setAsg(c.data||[])},[currentUid])
   useEffect(()=>{session&&load()},[session,load])
   const run=async(p,ok)=>{const {data,error}=await p;setMsg(error?error.message:ok||'');await load();return data}
   const onFile=async e=>{const f=e.target.files[0];if(!f)return
