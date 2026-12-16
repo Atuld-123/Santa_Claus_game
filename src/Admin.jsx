@@ -15,7 +15,7 @@ async function downloadReport(ev,emps,asg){
     ws.eachRow((r,i)=>{if(i>1)r.eachCell(c=>{if(c.value instanceof Date)c.numFmt='dd-mmm-yyyy hh:mm'})});return ws}
   const status=a=>a.revealed_at?'Revealed':'Pending'
   sheet('Complete Assignments',['Serial Number','Santa Employee ID','Santa Employee Name','Recipient Employee ID','Recipient Employee Name','Assignment Date','Reveal Date','Draw Status'],
-    asg.map((a,i)=>[i+1,byId[a.santa_id]?.emp_code,byId[a.santa_id]?.name,byId[a.recipient_id]?.emp_code,byId[a.recipient_id]?.name,fmt(a.assigned_at),fmt(a.revealed_at),status(a)]),[10,18,26,20,26,20,20,14])
+    asg.map((a,i)=>[i+1,byId[a.santa_id]?.emp_code,byId[a.santa_id]?.name,a.revealed_at?byId[a.recipient_id]?.emp_code:'Locked until revealed',a.revealed_at?byId[a.recipient_id]?.name:'Locked until revealed',fmt(a.assigned_at),fmt(a.revealed_at),status(a)]),[10,18,26,24,30,20,20,14])
   sheet('Employee Master',['Employee ID','Employee Name','Email','Participation Status'],emps.map(e=>[e.emp_code,e.name,e.email||'',e.participating?'Participating':'Not participating']),[16,28,32,22])
   sheet('Draw Status',['Employee ID','Employee Name','Draw Completed','Reveal Date','Status'],
     emps.filter(e=>e.participating).map(e=>{const a=asg.find(x=>x.santa_id===e.id);return [e.emp_code,e.name,a?.revealed_at?'Yes':'No',fmt(a?.revealed_at),a?status(a):'No assignment']}),[16,28,16,20,16])
@@ -28,7 +28,7 @@ async function downloadReport(ev,emps,asg){
 function downloadAssignmentsCsv(ev,emps,asg){
   const byId=Object.fromEntries(emps.map(e=>[e.id,e]))
   const rows=asg.map(a=>({'Event Name':ev?.name||'', 'Santa Employee ID':byId[a.santa_id]?.emp_code||'', 'Santa Employee Name':byId[a.santa_id]?.name||'',
-    'Recipient Employee ID':byId[a.recipient_id]?.emp_code||'', 'Recipient Employee Name':byId[a.recipient_id]?.name||'',
+    'Recipient Employee ID':a.revealed_at?(byId[a.recipient_id]?.emp_code||''):'Locked until revealed', 'Recipient Employee Name':a.revealed_at?(byId[a.recipient_id]?.name||''):'Locked until revealed',
     'Assignment Date':a.assigned_at||'', 'Reveal Date':a.revealed_at||'', 'Status':a.revealed_at?'Revealed':'Pending'}))
   const csv='\uFEFF'+XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(rows))
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='Secret-Santa-Assignments.csv';a.click()
@@ -41,11 +41,12 @@ export default function Admin(){
   useEffect(()=>{sb.auth.getSession().then(({data})=>setSession(data.session));sb.auth.onAuthStateChange((_,s)=>setSession(s))},[])
   const currentUid=session?.user?.id
   const load=useCallback(async()=>{
-    const [a,b,c]=await Promise.all([sb.from('employees').select('id,emp_code,name,email,participating').order('name'),sb.from('events').select('*').order('created_at',{ascending:false}).limit(1),sb.from('santa_assignments').select('*')])
+    const [a,b,c]=await Promise.all([sb.from('employees').select('id,emp_code,name,email,participating').order('name'),sb.from('events').select('*').order('created_at',{ascending:false}).limit(1),sb.rpc('admin_get_assignments')])
     const failed=[a,b,c].find(result=>result.error)
     if(failed)return setMsg(`Supabase query failed: ${failed.error.message} (signed-in user ID: ${currentUid||'unknown'})`)
     setEmps(a.data);setEv(b.data?.[0]||null);setAsg(c.data||[])},[currentUid])
   useEffect(()=>{session&&load()},[session,load])
+  useEffect(()=>{if(!session)return;const timer=setInterval(load,5000);return()=>clearInterval(timer)},[session,load])
   const run=async(p,ok)=>{const {data,error}=await p;setMsg(error?error.message:ok||'');await load();return data}
   const onFile=async e=>{const f=e.target.files[0];if(!f)return
     const wb=XLSX.read(await f.arrayBuffer());const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''})
@@ -108,7 +109,7 @@ export default function Admin(){
       </tbody></table></div></section>
     {ev&&asg.length>0&&<section className={card+' grid gap-3'}><h2 className="font-bold">Secret Santa assignments</h2><p className="text-sm opacity-80">Admin view: each participant and the person assigned to them.</p>
       <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left border-b border-white/20"><th className="py-2">Employee ID</th><th>Santa</th><th>Assigned recipient</th><th>Reveal status</th></tr></thead><tbody>
-        {asg.map(a=>{const santa=emps.find(e=>e.id===a.santa_id),recipient=emps.find(e=>e.id===a.recipient_id);return <tr key={a.id} className="border-t border-white/10"><td className="py-2">{santa?.emp_code||'—'}</td><td>{santa?.name||'—'}</td><td>{recipient?.name||'—'}</td><td>{a.revealed_at?'Revealed':'Pending'}</td></tr>})}
+        {asg.map(a=>{const santa=emps.find(e=>e.id===a.santa_id),recipient=a.revealed_at?emps.find(e=>e.id===a.recipient_id):null;return <tr key={a.id} className="border-t border-white/10"><td className="py-2">{santa?.emp_code||'—'}</td><td>{santa?.name||'—'}</td><td>{recipient?.name||<span aria-label="Locked">🔒 Locked until employee reveals</span>}</td><td>{a.revealed_at?'Revealed':'Pending'}</td></tr>})}
       </tbody></table></div></section>}
     </div>
 }
